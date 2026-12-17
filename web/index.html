@@ -71,7 +71,7 @@ const external = c => location.protocol === 'https:' && c.src[0].startsWith('htt
 
 let favs = load('favs', ['p1', 'p3', 'nibenitten', 'limfjordslager']).filter(find);
 let cur = find(load('last', '')) || find(favs.find(f => !external(find(f)))) || CHANNELS[0];
-let state = 'idle', source = 0, timer = 0, retrying = false, trying = false;   // idle, connecting, playing, paused
+let state = 'idle', source = 0, timer = 0, retrying = false, trying = false, since = 0;   // idle, connecting, playing, paused
 const wanted = () => state === 'connecting' || state === 'playing';
 
 function play(c) {
@@ -79,7 +79,7 @@ function play(c) {
   cur = c; save('last', c.id); connect();
 }
 function connect() {
-  state = 'connecting'; trying = true;
+  state = 'connecting'; trying = true; since = 0;
   audio.src = cur.src[source];            // set again every time, so play means "live now"
   wait(15000, failed);
   const p = audio.play();
@@ -99,10 +99,12 @@ function failed() {
 function wait(ms, fn) { clearTimeout(timer); timer = setTimeout(fn, ms); }
 function pause() { clearTimeout(timer); state = 'paused'; audio.pause(); draw(); }
 
-audio.addEventListener('playing', () => { if (!wanted()) return; clearTimeout(timer); retrying = false; state = 'playing'; draw(); });
+audio.addEventListener('playing', () => { if (!wanted()) return; clearTimeout(timer); retrying = false; state = 'playing'; since = since || Date.now(); draw(); });
 audio.addEventListener('waiting', () => { if (state === 'playing') { state = 'connecting'; wait(15000, failed); draw(); } });
 audio.addEventListener('error', () => { if (wanted()) failed(); });
-audio.addEventListener('ended', () => failed());
+// The relay for Nibenitten is cut by its web host about every eight minutes. Reconnect in the same instant:
+// a locked iPhone may not allow it later. A stream that ends right after starting waits as usual.
+audio.addEventListener('ended', () => wanted() && since && Date.now() - since > 5000 ? connect() : failed());
 // A phone call or a disconnected Bluetooth speaker pauses the sound from outside.
 audio.addEventListener('pause', () => { if (state === 'playing' && !audio.ended) pause(); });
 addEventListener('online', () => { if (state === 'connecting') connect(); });
