@@ -1,0 +1,5 @@
+# The Android signing key must never be published.
+*.jks
+*.keystore
+*.idsig
+android/out/

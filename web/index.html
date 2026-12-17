@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>Radio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Radio">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#14213D">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:#14213D;color-scheme:dark}
+body{margin:0 auto;max-width:560px;min-height:100vh;background:#14213D;color:#fff;font:17px/1.35 -apple-system,system-ui,Roboto,sans-serif;
+ padding:0 20px calc(24px + env(safe-area-inset-bottom))}
+button,a.b{font:inherit;color:inherit;border:0;background:none;padding:0;text-decoration:none;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+header{position:sticky;top:0;z-index:1;background:#14213D;padding:calc(16px + env(safe-area-inset-top)) 0 8px}
+.now{display:flex;align-items:center;gap:12px;background:#24365E;border-radius:18px;padding:16px 16px 16px 20px}
+.now div{flex:1;min-width:0}
+#status{color:#B8C4E0;font-size:15px;margin:0}
+#title{font-size:26px;font-weight:700;line-height:1.15;margin:2px 0 0;overflow-wrap:anywhere}
+#toggle{flex:none;width:72px;height:72px;border-radius:50%;background:#FCA311;display:grid;place-items:center}
+#toggle svg{width:40px;height:40px;fill:#14213D}
+h2{font-size:15px;font-weight:400;color:#B8C4E0;margin:12px 0 8px}
+.big{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:76px;margin-bottom:12px;padding:8px 12px!important;
+ border-radius:18px;background:#24365E!important;font-size:26px!important;font-weight:700!important;text-align:center}
+.big.on{background:#FCA311!important;color:#14213D!important}
+small{font-size:13px;font-weight:400;color:#B8C4E0;display:block}
+.row{display:flex;min-height:56px;align-items:stretch}
+.row .b{flex:1;text-align:left;font-size:19px;display:flex;flex-direction:column;justify-content:center}
+.row .on{color:#FCA311}
+.star{width:56px;font-size:30px!important;color:#B8C4E0!important}
+.star[aria-pressed=true]{color:#FCA311!important}
+#tip{background:#24365E;border-radius:18px;padding:14px 16px;margin:8px 0 4px}
+#tip p{margin:0 0 8px}#tip button{color:#FCA311;min-height:44px}
+</style>
+</head>
+<body>
+<header><div class="now">
+ <div><p id="status" aria-live="polite">Tryk for at afspille</p><p id="title">Radio</p></div>
+ <button id="toggle" aria-label="Afspil"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="shape"/></svg></button>
+</div></header>
+<main>
+ <div id="tip" hidden><p><b>Læg Radio på hjemmeskærmen:</b> åbn siden i Safari, tryk på Del-knappen, og vælg “Føj til hjemmeskærm”.</p><button id="hide">OK, skjul</button></div>
+ <h2>Favoritter</h2><div id="favs"></div>
+ <h2>Alle kanaler</h2><div id="all"></div>
+</main>
+<!-- A plain audio element on purpose: iOS stops Web Audio when the screen locks. -->
+<audio id="audio" preload="none"></audio>
+<script>
+const MP3 = 'https://live-icy.dr.dk/A/', HLS = 'https://drliveradio2.akamaized.net/hls/live/2118698/';
+const dr = (id, name, file, slug) => ({id, name, src: [MP3 + file + '.mp3', HLS + slug + '/masterab.m3u8']});
+const CHANNELS = [
+  dr('p1', 'DR P1', 'A03H', 'p1'), dr('p2', 'DR P2', 'A04H', 'p2'), dr('p3', 'DR P3', 'A05H', 'p3'),
+  dr('p4kbh', 'DR P4 København', 'A08H', 'p4kobenhavn'), dr('p6beat', 'DR P6 Beat', 'A29H', 'p6beat'),
+  {id: 'nibenitten', name: 'Radio Nibenitten', src: ['http://stream.nibenitten.dk/netradio']},
+  {id: 'limfjordslager', name: 'Limfjord Slager', src: ['https://media.limfjordnetradio.dk/plusslager128']}
+];
+const $ = id => document.getElementById(id), audio = $('audio');
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const find = id => CHANNELS.find(c => c.id === id);
+// A secure page may not play an unencrypted stream, so such a channel opens as its own page instead.
+const external = c => location.protocol === 'https:' && c.src[0].startsWith('http:');
+
+let favs = load('favs', ['p1', 'p3', 'nibenitten', 'limfjordslager']).filter(find);
+let cur = find(load('last', '')) || find(favs.find(f => !external(find(f)))) || CHANNELS[0];
+let state = 'idle', source = 0, timer = 0, retrying = false, trying = false;   // idle, connecting, playing, paused
+const wanted = () => state === 'connecting' || state === 'playing';
+
+function play(c) {
+  if (c !== cur || !wanted()) { source = 0; retrying = false; }
+  cur = c; save('last', c.id); connect();
+}
+function connect() {
+  state = 'connecting'; trying = true;
+  audio.src = cur.src[source];            // set again every time, so play means "live now"
+  wait(15000, failed);
+  const p = audio.play();
+  if (p) p.catch(e => {
+    if (e.name === 'NotAllowedError') pause();      // iOS wants a tap first
+    else if (e.name !== 'AbortError') failed();     // AbortError: another channel was chosen
+  });
+  draw();
+}
+function failed() {
+  if (!wanted() || !trying) return;      // one dead stream is reported twice: by the event and by play()
+  trying = false;
+  source = (source + 1) % cur.src.length;
+  retrying = true; state = 'connecting';
+  wait(source ? 300 : 4000, connect); draw();
+}
+function wait(ms, fn) { clearTimeout(timer); timer = setTimeout(fn, ms); }
+function pause() { clearTimeout(timer); state = 'paused'; audio.pause(); draw(); }
+
+audio.addEventListener('playing', () => { if (!wanted()) return; clearTimeout(timer); retrying = false; state = 'playing'; draw(); });
+audio.addEventListener('waiting', () => { if (state === 'playing') { state = 'connecting'; wait(15000, failed); draw(); } });
+audio.addEventListener('error', () => { if (wanted()) failed(); });
+audio.addEventListener('ended', () => failed());
+// A phone call or a disconnected Bluetooth speaker pauses the sound from outside.
+audio.addEventListener('pause', () => { if (state === 'playing' && !audio.ended) pause(); });
+addEventListener('online', () => { if (state === 'connecting') connect(); });
+
+if ('mediaSession' in navigator) {
+  const step = by => { const f = favs.map(find).filter(c => !external(c)); if (!f.length) return;
+    const i = f.indexOf(cur); play(f[i < 0 ? 0 : (i + by + f.length) % f.length]); };
+  for (const [name, fn] of [['play', () => play(cur)], ['pause', pause], ['stop', pause], ['nexttrack', () => step(1)], ['previoustrack', () => step(-1)]])
+    try { navigator.mediaSession.setActionHandler(name, fn); } catch {}
+}
+
+function button(c, cls) {
+  const b = document.createElement(external(c) ? 'a' : 'button');
+  b.className = cls + (c === cur && state !== 'idle' ? ' on' : '');
+  b.append(c.name);
+  if (external(c)) {
+    b.href = c.src[0]; b.target = '_blank'; b.rel = 'noopener';
+    const s = document.createElement('small'); s.textContent = 'Åbner i egen afspiller'; b.append(s);
+    b.onclick = () => { if (wanted()) pause(); };
+  } else b.onclick = () => play(c);
+  return b;
+}
+function lists() {
+  $('favs').replaceChildren(...favs.map(f => button(find(f), 'b big')));
+  if (!favs.length) $('favs').textContent = 'Ingen favoritter endnu. Tryk på stjernen ud for en kanal.';
+  $('all').replaceChildren(...CHANNELS.map(c => {
+    const row = document.createElement('div'), star = document.createElement('button'), on = favs.includes(c.id);
+    row.className = 'row'; star.className = 'star'; star.textContent = on ? '\u2605' : '\u2606';
+    star.setAttribute('aria-pressed', on); star.setAttribute('aria-label', 'Favorit: ' + c.name);
+    star.onclick = () => { favs = on ? favs.filter(f => f !== c.id) : [...favs, c.id]; save('favs', favs); lists(); };
+    row.append(button(c, 'b'), star); return row;
+  }));
+}
+let shown = '';
+function draw() {
+  $('status').textContent = state === 'playing' ? 'Spiller nu' : state === 'paused' ? 'På pause'
+    : state === 'connecting' ? (retrying ? 'Kan ikke afspille, prøver igen…' : 'Forbinder…') : 'Tryk for at afspille';
+  $('title').textContent = cur.name;
+  $('shape').setAttribute('d', wanted() ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M8 5v14l11-7z');
+  $('toggle').setAttribute('aria-label', wanted() ? 'Pause' : 'Afspil');
+  if ('mediaSession' in navigator && state !== 'idle') {
+    navigator.mediaSession.metadata = new MediaMetadata({title: cur.name, artist: 'Radio', artwork: [{src: 'icon-512.png', sizes: '512x512', type: 'image/png'}]});
+    navigator.mediaSession.playbackState = wanted() ? 'playing' : 'paused';
+  }
+  const key = cur.id + (state !== 'idle');
+  if (key !== shown) { shown = key; lists(); }
+}
+$('toggle').onclick = () => wanted() ? pause() : external(cur) ? open(cur.src[0], '_blank') : play(cur);
+const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+$('tip').hidden = installed || load('tipHidden', false);
+$('hide').onclick = () => { $('tip').hidden = true; save('tipHidden', true); };
+draw();
+</script>
+</body>
+</html>

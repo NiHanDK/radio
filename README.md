@@ -1,7 +1,18 @@
 # Radio
 
-Dansk netradio som webapp, lavet til iPhone.
+Dansk netradio til iPhone og Android. Lyden kommer direkte fra radiostationernes egne streams.
 
-Åbn <https://nihandk.github.io/radio/> i Safari, tryk på Del, og vælg **Føj til hjemmeskærm**.
+| Mappe | Indhold |
+| --- | --- |
+| [`web`](web) | Webapp til iPhone (virker også i andre browsere) |
+| [`android`](android) | Android-app: kildekode og færdig `Radio.apk` |
 
-Kanalerne står øverst i scriptet i `index.html`. Lyden kommer direkte fra radiostationernes egne streams.
+## iPhone
+
+Åbn <https://nihandk.github.io/radio/web/> i Safari, tryk på Del, og vælg **Føj til hjemmeskærm**.
+
+## Android
+
+Hent [`Radio.apk`](https://github.com/NiHanDK/radio/raw/main/android/Radio.apk) på telefonen, og åbn filen.
+
+`index.html` i roden sender kun videre til `web/`.
