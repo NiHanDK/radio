@@ -12,7 +12,7 @@ import java.util.List;
 
 /** Writes down why the app crashed, so the next start can show it. Nothing is sent anywhere. */
 public class App extends Application {
-    static final String VERSION = "1.5";
+    static final String VERSION = "1.6";
     static volatile String lastStep = "start"; // what the app was doing
 
     @Override protected void attachBaseContext(Context base) {

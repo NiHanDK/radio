@@ -57,7 +57,7 @@ const MP3 = 'https://live-icy.dr.dk/A/', HLS = 'https://drliveradio2.akamaized.n
 const dr = (id, name, file, slug) => ({id, name, src: [MP3 + file + '.mp3', HLS + slug + '/masterab.m3u8']});
 const CHANNELS = [
   dr('p1', 'DR P1', 'A03H', 'p1'), dr('p2', 'DR P2', 'A04H', 'p2'), dr('p3', 'DR P3', 'A05H', 'p3'),
-  dr('p4kbh', 'DR P4 København', 'A08H', 'p4kobenhavn'), dr('p6beat', 'DR P6 Beat', 'A29H', 'p6beat'),
+  dr('p4kbh', 'DR P4 København', 'A08H', 'p4kobenhavn'), dr('p4nord', 'DR P4 Nordjylland', 'A10H', 'p4nordjylland'), dr('p6beat', 'DR P6 Beat', 'A29H', 'p6beat'),
   // The station only streams over http, which a secure page may not play; this address passes it on over https.
   {id: 'nibenitten', name: 'Radio Nibenitten', src: ['https://radio.niclashvidhansen.dk/nibenitten.php']},
   {id: 'limfjordslager', name: 'Limfjord Slager', src: ['https://media.limfjordnetradio.dk/plusslager128']}

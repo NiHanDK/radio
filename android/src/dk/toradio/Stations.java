@@ -27,6 +27,7 @@ final class Stations {
         {"DR P2", "dr:p2", MP3 + "A04H.mp3", HLS + "p2/masterab.m3u8"},
         {"DR P3", "dr:p3", MP3 + "A05H.mp3", HLS + "p3/masterab.m3u8"},
         {"DR P4 København", "dr:p4kobenhavn", MP3 + "A08H.mp3", HLS + "p4kobenhavn/masterab.m3u8"},
+        {"DR P4 Nordjylland", "dr:p4nordjylland", MP3 + "A10H.mp3", HLS + "p4nordjylland/masterab.m3u8"},
         {"DR P6 Beat", "dr:p6beat", MP3 + "A29H.mp3", HLS + "p6beat/masterab.m3u8"},
         // The station has no https stream, which is why the manifest allows unencrypted traffic.
         {"Radio Nibenitten", "nibenitten", "http://stream.nibenitten.dk/netradio"},
